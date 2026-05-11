@@ -2,6 +2,9 @@
 
 {% block content %}
 <h2>Empleados</h2>
+<div>
+    <a href="{% url 'empleado_crear' %}" class="btn-create">+ Nuevo Empleado</a>
+</div>
 <table>
     <tr>
         <th>ID</th>
@@ -9,6 +12,7 @@
         <th>Cargo</th>
         <th>Teléfono</th>
         <th>Correo</th>
+        <th>Acciones</th>
     </tr>
     {% for empleado in empleados %}
     <tr>
@@ -17,6 +21,10 @@
         <td>{{ empleado.cargo }}</td>
         <td>{{ empleado.telefono }}</td>
         <td>{{ empleado.correo }}</td>
+        <td>
+            <a href="{% url 'empleado_editar' empleado.id %}" class="btn-edit">Editar</a>
+            <a href="{% url 'empleado_eliminar' empleado.id %}" class="btn-delete">Eliminar</a>
+        </td>
     </tr>
     {% endfor %}
 </table>

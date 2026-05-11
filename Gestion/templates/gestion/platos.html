@@ -2,6 +2,9 @@
 
 {% block content %}
 <h2>Platos</h2>
+<div>
+    <a href="{% url 'plato_crear' %}" class="btn-create">+ Nuevo Plato</a>
+</div>
 <table>
     <tr>
         <th>ID</th>
@@ -10,6 +13,7 @@
         <th>Precio</th>
         <th>Categoría</th>
         <th>Disponible</th>
+        <th>Acciones</th>
     </tr>
     {% for plato in platos %}
     <tr>
@@ -19,6 +23,10 @@
         <td>{{ plato.precio }}</td>
         <td>{{ plato.categoria }}</td>
         <td>{{ plato.disponible }}</td>
+        <td>
+            <a href="{% url 'plato_editar' plato.id %}" class="btn-edit">Editar</a>
+            <a href="{% url 'plato_eliminar' plato.id %}" class="btn-delete">Eliminar</a>
+        </td>
     </tr>
     {% endfor %}
 </table>

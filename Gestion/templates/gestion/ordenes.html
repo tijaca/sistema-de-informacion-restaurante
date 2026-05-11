@@ -2,6 +2,9 @@
 
 {% block content %}
 <h2>Órdenes</h2>
+<div>
+    <a href="{% url 'orden_crear' %}" class="btn-create">+ Nueva Orden</a>
+</div>
 <table>
     <tr>
         <th>ID</th>
@@ -11,6 +14,7 @@
         <th>Fecha</th>
         <th>Estado</th>
         <th>Total</th>
+        <th>Acciones</th>
     </tr>
     {% for orden in ordenes %}
     <tr>
@@ -21,6 +25,10 @@
         <td>{{ orden.fecha_hora }}</td>
         <td>{{ orden.estado_orden }}</td>
         <td>{{ orden.total }}</td>
+        <td>
+            <a href="{% url 'orden_editar' orden.id %}" class="btn-edit">Editar</a>
+            <a href="{% url 'orden_eliminar' orden.id %}" class="btn-delete">Eliminar</a>
+        </td>
     </tr>
     {% endfor %}
 </table>
