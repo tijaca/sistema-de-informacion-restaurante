@@ -27,6 +27,7 @@
 
         <form method="POST">
             {% csrf_token %}
+
             <div class="form-group">
                 <label for="username">Usuario</label>
                 <input 
@@ -51,12 +52,14 @@
             </div>
 
             <button type="submit" class="btn-login">Iniciar Sesión</button>
+
         </form>
 
         <div class="admin-info">
             <strong>⚠️ Acceso de Administrador</strong>
             <p>Este sistema es exclusivo para administradores. Si no tiene acceso, contacte al administrador del sistema.</p>
         </div>
+
 
         <div class="footer-text">
             <p>¿No tiene cuenta? <a href="{% url 'register' %}">Regístrese aquí</a></p>
@@ -68,3 +71,4 @@
     </div>
 </body>
 </html>
+

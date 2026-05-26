@@ -1,0 +1,120 @@
+{% extends 'gestion/base.html' %}
+
+{% block content %}
+<h2>{{ title }}</h2>
+<div class="form-container">
+    {% if messages %}
+    <div class="messages">
+        {% for message in messages %}
+        <div class="{{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+        <fieldset>
+            <legend>Orden</legend>
+            {{ form.as_p }}
+        </fieldset>
+
+        <fieldset>
+            <legend>Detalles</legend>
+            {% if allow_detail_edit %}
+                {{ formset.management_form }}
+                <table>
+                    <tr>
+                        <th>Plato</th>
+                        <th>Cantidad</th>
+                        <th>Precio unitario</th>
+                        <th>Subtotal</th>
+                        <th>Eliminar</th>
+                    </tr>
+                    {% for form in formset.forms %}
+                    <tr>
+                        <td>{{ form.plato }}</td>
+                        <td>{{ form.cantidad }}</td>
+                        <td class="precio_unitario">
+                            {% if form.instance.pk %}
+                                {{ form.instance.precio_unitario }}
+                            {% else %}
+                                0.00
+                            {% endif %}
+                        </td>
+                        <td class="subtotal">
+                            {% if form.instance.pk %}
+                                {{ form.instance.subtotal }}
+                            {% else %}
+                                0.00
+                            {% endif %}
+                        </td>
+                        <td>{{ form.DELETE }}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            {% else %}
+                <table>
+                    <tr>
+                        <th>Plato</th>
+                        <th>Cantidad</th>
+                        <th>Precio unitario</th>
+                        <th>Subtotal</th>
+                    </tr>
+                    {% for detalle in detalles %}
+                    <tr>
+                        <td>{{ detalle.plato.nombre_plato }}</td>
+                        <td>{{ detalle.cantidad }}</td>
+                        <td>{{ detalle.precio_unitario }}</td>
+                        <td>{{ detalle.subtotal }}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            {% endif %}
+        </fieldset>
+
+        <div class="form-buttons">
+            <button type="submit" class="btn-submit">{{ submit_text }}</button>
+            <a href="{{ cancel_url }}" class="btn-cancel">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+{% if allow_detail_edit and platos_data %}
+<script>
+    const platosPrecios = {{ platos_data|safe }};
+
+    function actualizarFilaPrecio(row) {
+        const select = row.querySelector('select[name$="-plato"]');
+        const cantidadInput = row.querySelector('input[name$="-cantidad"]');
+        const precioCell = row.querySelector('.precio_unitario');
+        const subtotalCell = row.querySelector('.subtotal');
+        if (!select || !cantidadInput || !precioCell || !subtotalCell) {
+            return;
+        }
+
+        const precio = parseFloat(platosPrecios[select.value] || 0);
+        const cantidad = parseInt(cantidadInput.value, 10) || 0;
+        precioCell.textContent = precio.toFixed(2);
+        subtotalCell.textContent = (precio * cantidad).toFixed(2);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const rows = document.querySelectorAll('table tr');
+        rows.forEach(function (row) {
+            if (row.querySelector('select[name$="-plato"]')) {
+                actualizarFilaPrecio(row);
+                const select = row.querySelector('select[name$="-plato"]');
+                const cantidadInput = row.querySelector('input[name$="-cantidad"]');
+
+                select.addEventListener('change', function () {
+                    actualizarFilaPrecio(row);
+                });
+                cantidadInput.addEventListener('input', function () {
+                    actualizarFilaPrecio(row);
+                });
+            }
+        });
+    });
+</script>
+{% endif %}
+{% endblock %}

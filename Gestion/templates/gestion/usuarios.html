@@ -1,0 +1,26 @@
+{% extends 'Gestion/base.html' %}
+
+{% block content %}
+<h1>Usuarios</h1>
+<p><a href="{% url 'usuario_crear' %}">Crear usuario</a></p>
+<table>
+  <thead>
+    <tr><th>ID</th><th>Usuario</th><th>Email</th><th>Staff</th><th>Grupos</th><th>Acciones</th></tr>
+  </thead>
+  <tbody>
+  {% for u in usuarios %}
+    <tr>
+      <td>{{ u.id }}</td>
+      <td>{{ u.username }}</td>
+      <td>{{ u.email }}</td>
+      <td>{{ u.is_staff }}</td>
+      <td>{{ u.groups.all|join:", " }}</td>
+      <td>
+        <a href="{% url 'usuario_editar' u.id %}">Editar</a> |
+        <a href="{% url 'usuario_eliminar' u.id %}">Eliminar</a>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

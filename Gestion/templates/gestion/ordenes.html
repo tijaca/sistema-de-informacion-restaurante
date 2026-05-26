@@ -26,8 +26,15 @@
         <td>{{ orden.estado_orden }}</td>
         <td>{{ orden.total }}</td>
         <td>
-            <a href="{% url 'orden_editar' orden.id %}" class="btn-edit">Editar</a>
+            {% if orden.estado_orden == 'Activa' %}
+                <a href="{% url 'orden_editar' orden.id %}" class="btn-edit">Editar</a>
+            {% else %}
+                <span class="disabled">No editable</span>
+            {% endif %}
             <a href="{% url 'orden_eliminar' orden.id %}" class="btn-delete">Eliminar</a>
+            {% if not orden.factura_id and orden.estado_orden != 'Cancelada' %}
+                <a href="{% url 'factura_generar_por_orden' orden.id %}" class="btn-create">Generar Factura</a>
+            {% endif %}
         </td>
     </tr>
     {% endfor %}

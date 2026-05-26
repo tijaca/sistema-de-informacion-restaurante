@@ -3,7 +3,7 @@
 {% block content %}
 <h2>Facturas</h2>
 <div>
-    <a href="{% url 'factura_crear' %}" class="btn-create">+ Nueva Factura</a>
+    <a href="{% url 'factura_generar_ordenes' %}" class="btn-create">Generar factura desde orden</a>
 </div>
 <table>
     <tr>
@@ -14,7 +14,6 @@
         <th>Impuesto</th>
         <th>Total</th>
         <th>Método de pago</th>
-        <th>Acciones</th>
     </tr>
     {% for factura in facturas %}
     <tr>
@@ -25,10 +24,6 @@
         <td>{{ factura.impuesto }}</td>
         <td>{{ factura.total_factura }}</td>
         <td>{{ factura.metodo_pago }}</td>
-        <td>
-            <a href="{% url 'factura_editar' factura.id %}" class="btn-edit">Editar</a>
-            <a href="{% url 'factura_eliminar' factura.id %}" class="btn-delete">Eliminar</a>
-        </td>
     </tr>
     {% endfor %}
 </table>

@@ -45,13 +45,20 @@ urlpatterns = [
         "ordenes/<int:orden_id>/eliminar/", views.orden_eliminar, name="orden_eliminar"
     ),
     path("facturas/", views.facturas, name="facturas"),
-    path("facturas/crear/", views.factura_crear, name="factura_crear"),
     path(
-        "facturas/<int:factura_id>/editar/", views.factura_editar, name="factura_editar"
+        "facturas/generar/",
+        views.factura_generar_ordenes,
+        name="factura_generar_ordenes",
     ),
     path(
-        "facturas/<int:factura_id>/eliminar/",
-        views.factura_eliminar,
-        name="factura_eliminar",
+        "facturas/generar/<int:orden_id>/",
+        views.factura_generar_por_orden,
+        name="factura_generar_por_orden",
     ),
+    # Las facturas se generan automáticamente; no hay rutas CRUD para facturas
+    # Usuarios (solo administradores)
+    path("usuarios/", views.usuarios, name="usuarios"),
+    path("usuarios/crear/", views.usuario_crear, name="usuario_crear"),
+    path("usuarios/<int:user_id>/editar/", views.usuario_editar, name="usuario_editar"),
+    path("usuarios/<int:user_id>/eliminar/", views.usuario_eliminar, name="usuario_eliminar"),
 ]

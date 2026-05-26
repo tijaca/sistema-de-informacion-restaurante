@@ -1,9 +1,12 @@
+import json
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.contrib import messages
-from .models import Cliente, Empleado, Mesa, Plato, Orden, Factura
+
+from .models import Cliente, Empleado, Mesa, Plato, Orden, Factura, DetalleOrden
 from .forms import (
     ClienteForm,
     EmpleadoForm,
@@ -11,12 +14,17 @@ from .forms import (
     PlatoForm,
     OrdenForm,
     FacturaForm,
+    DetalleOrdenForm,
+    UserForm,
+    UserEditForm,
 )
+from .decorators import group_required
+from django.forms import inlineformset_factory
 
 
 def login_view(request):
-    """Vista para login de administrador"""
-    if request.user.is_authenticated and request.user.is_staff:
+    """Vista para login (sin selección de rol)."""
+    if request.user.is_authenticated:
         return redirect("inicio")
 
     if request.method == "POST":
@@ -24,16 +32,12 @@ def login_view(request):
         password = request.POST.get("password")
 
         user = authenticate(request, username=username, password=password)
-
         if user is not None:
-            if user.is_staff:  # Solo administradores
+            if user.is_active:
                 login(request, user)
                 messages.success(request, f"¡Bienvenido {user.username}!")
                 return redirect("inicio")
-            else:
-                messages.error(
-                    request, "Este usuario no tiene permisos de administrador."
-                )
+            messages.error(request, "El usuario no está activo.")
         else:
             messages.error(request, "Usuario o contraseña incorrectos.")
 
@@ -69,6 +73,10 @@ def register_view(request):
 
         if User.objects.filter(email=email).exists():
             messages.error(request, "El correo ya está registrado.")
+            return render(request, "Gestion/register.html")
+
+        if not username.replace(" ", "").isalpha():
+            messages.error(request, "El usuario solo debe contener letras.")
             return render(request, "Gestion/register.html")
 
         if password != password_confirm:
@@ -118,12 +126,14 @@ def inicio(request):
 
 @login_required(login_url="login")
 def clientes(request):
+
     clientes = Cliente.objects.all()
     return render(request, "Gestion/clientes.html", {"clientes": clientes})
 
 
 @login_required(login_url="login")
 def empleados(request):
+
     empleados = Empleado.objects.all()
     return render(request, "Gestion/empleados.html", {"empleados": empleados})
 
@@ -148,8 +158,126 @@ def ordenes(request):
 
 @login_required(login_url="login")
 def facturas(request):
+
     facturas = Factura.objects.all()
     return render(request, "Gestion/facturas.html", {"facturas": facturas})
+
+
+@login_required(login_url="login")
+def factura_generar_ordenes(request):
+
+    ordenes_elegibles = Orden.objects.exclude(estado_orden="Cancelada").filter(
+        factura__isnull=True
+    )
+    return render(
+        request,
+        "Gestion/facturas_generar.html",
+        {"ordenes": ordenes_elegibles},
+    )
+
+
+@login_required(login_url="login")
+def usuarios(request):
+
+    usuarios = User.objects.all()
+    return render(request, "Gestion/usuarios.html", {"usuarios": usuarios})
+
+
+@login_required(login_url="login")
+def usuario_crear(request):
+
+    if request.method == "POST":
+        form = UserForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data
+            user = User.objects.create_user(
+                username=data["username"],
+                email=data.get("email"),
+                password=data.get("password"),
+                is_active=data.get("is_active", True),
+                is_staff=data.get("is_staff", False),
+            )
+            groups = data.get("groups")
+            if groups:
+                user.groups.set(groups)
+            messages.success(request, "Usuario creado exitosamente.")
+            return redirect("usuarios")
+    else:
+        form = UserForm()
+    return render(
+        request,
+        "Gestion/form.html",
+        {
+            "title": "Crear Usuario",
+            "form": form,
+            "submit_text": "Guardar Usuario",
+            "cancel_url": "/usuarios/",
+        },
+    )
+
+
+@login_required(login_url="login")
+def usuario_editar(request, user_id):
+
+    usuario = get_object_or_404(User, id=user_id)
+    if request.method == "POST":
+        form = UserEditForm(request.POST, instance=usuario)
+        if form.is_valid():
+            data = form.cleaned_data
+            usuario.username = data.get("username")
+            usuario.email = data.get("email")
+            usuario.is_active = data.get("is_active")
+            usuario.is_staff = data.get("is_staff")
+            pwd = data.get("password")
+            if pwd:
+                usuario.set_password(pwd)
+            usuario.save()
+            groups = data.get("groups")
+            if groups is not None:
+                usuario.groups.set(groups)
+            messages.success(request, "Usuario actualizado exitosamente.")
+            return redirect("usuarios")
+    else:
+        form = UserEditForm(instance=usuario)
+    return render(
+        request,
+        "Gestion/form.html",
+        {
+            "title": f"Editar Usuario: {usuario.username}",
+            "form": form,
+            "submit_text": "Actualizar Usuario",
+            "cancel_url": "/usuarios/",
+        },
+    )
+
+
+@login_required(login_url="login")
+def usuario_eliminar(request, user_id):
+
+    usuario = get_object_or_404(User, id=user_id)
+    if request.method == "POST":
+        usuario.delete()
+        messages.success(request, "Usuario eliminado exitosamente.")
+        return redirect("usuarios")
+    return render(
+        request,
+        "Gestion/confirm_delete.html",
+        {"object_name": usuario.username, "cancel_url": "/usuarios/"},
+    )
+
+
+@login_required(login_url="login")
+def factura_generar_por_orden(request, orden_id):
+
+    orden = get_object_or_404(Orden, id=orden_id)
+    if orden.estado_orden == "Cancelada":
+        messages.error(request, "No se puede generar factura para una orden cancelada.")
+        return redirect("factura_generar_ordenes")
+
+    orden.estado_orden = "Facturada"
+    orden.save()
+    messages.success(request, f"Factura generada para la orden {orden.id}.")
+    return redirect("facturas")
 
 
 @login_required(login_url="login")
@@ -378,19 +506,45 @@ def plato_eliminar(request, plato_id):
 
 @login_required(login_url="login")
 def orden_crear(request):
-    form = OrdenForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Orden creada exitosamente.")
-        return redirect("ordenes")
+    DetalleFormSet = inlineformset_factory(
+        Orden,
+        DetalleOrden,
+        form=DetalleOrdenForm,
+        fields=("plato", "cantidad"),
+        extra=1,
+        can_delete=True,
+    )
+    if request.method == "POST":
+        form = OrdenForm(request.POST)
+        formset = DetalleFormSet(request.POST)
+        if form.is_valid() and formset.is_valid():
+            orden = form.save(commit=False)
+            orden.save()
+            formset.instance = orden
+            formset.save()
+            orden.update_total()
+            messages.success(request, "Orden creada exitosamente.")
+            return redirect("ordenes")
+    else:
+        form = OrdenForm()
+        formset = DetalleFormSet()
+
+    platos_data = {
+        str(plato.pk): str(plato.precio)
+        for plato in Plato.objects.filter(disponible=True)
+    }
+
     return render(
         request,
-        "Gestion/form.html",
+        "Gestion/orden_form.html",
         {
             "title": "Crear Orden",
             "form": form,
+            "formset": formset,
             "submit_text": "Guardar Orden",
             "cancel_url": "/ordenes/",
+            "allow_detail_edit": True,
+            "platos_data": json.dumps(platos_data),
         },
     )
 
@@ -398,19 +552,65 @@ def orden_crear(request):
 @login_required(login_url="login")
 def orden_editar(request, orden_id):
     orden = get_object_or_404(Orden, id=orden_id)
-    form = OrdenForm(request.POST or None, instance=orden)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Orden actualizada exitosamente.")
+    if orden.estado_orden != "Activa":
+        messages.error(
+            request,
+            "Solo se puede editar una orden cuando está en estado Activa.",
+        )
         return redirect("ordenes")
+
+    DetalleFormSet = inlineformset_factory(
+        Orden,
+        DetalleOrden,
+        form=DetalleOrdenForm,
+        fields=("plato", "cantidad"),
+        extra=0,
+        can_delete=True,
+    )
+
+    allow_detail_edit = orden.estado_orden == "Activa"
+
+    platos_data = {
+        str(plato.pk): str(plato.precio)
+        for plato in Plato.objects.filter(disponible=True)
+    }
+    for detalle in orden.detalles.all():
+        platos_data[str(detalle.plato.pk)] = str(detalle.plato.precio)
+
+    if request.method == "POST":
+        form = OrdenForm(request.POST, instance=orden)
+        if allow_detail_edit:
+            formset = DetalleFormSet(request.POST, instance=orden)
+        else:
+            formset = DetalleFormSet(instance=orden)
+
+        if form.is_valid() and (
+            allow_detail_edit and formset.is_valid() or not allow_detail_edit
+        ):
+            orden = form.save(commit=False)
+            orden.save()
+            if allow_detail_edit:
+                formset.instance = orden
+                formset.save()
+                orden.update_total()
+            messages.success(request, "Orden actualizada exitosamente.")
+            return redirect("ordenes")
+    else:
+        form = OrdenForm(instance=orden)
+        formset = DetalleFormSet(instance=orden)
+
     return render(
         request,
-        "Gestion/form.html",
+        "Gestion/orden_form.html",
         {
             "title": f"Editar Orden: {orden.id}",
             "form": form,
+            "formset": formset,
             "submit_text": "Actualizar Orden",
             "cancel_url": "/ordenes/",
+            "allow_detail_edit": allow_detail_edit,
+            "detalles": orden.detalles.all(),
+            "platos_data": json.dumps(platos_data),
         },
     )
 
@@ -428,61 +628,5 @@ def orden_eliminar(request, orden_id):
         {
             "object_name": f"Orden {orden.id}",
             "cancel_url": "/ordenes/",
-        },
-    )
-
-
-@login_required(login_url="login")
-def factura_crear(request):
-    form = FacturaForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Factura creada exitosamente.")
-        return redirect("facturas")
-    return render(
-        request,
-        "Gestion/form.html",
-        {
-            "title": "Crear Factura",
-            "form": form,
-            "submit_text": "Guardar Factura",
-            "cancel_url": "/facturas/",
-        },
-    )
-
-
-@login_required(login_url="login")
-def factura_editar(request, factura_id):
-    factura = get_object_or_404(Factura, id=factura_id)
-    form = FacturaForm(request.POST or None, instance=factura)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Factura actualizada exitosamente.")
-        return redirect("facturas")
-    return render(
-        request,
-        "Gestion/form.html",
-        {
-            "title": f"Editar Factura: {factura.id}",
-            "form": form,
-            "submit_text": "Actualizar Factura",
-            "cancel_url": "/facturas/",
-        },
-    )
-
-
-@login_required(login_url="login")
-def factura_eliminar(request, factura_id):
-    factura = get_object_or_404(Factura, id=factura_id)
-    if request.method == "POST":
-        factura.delete()
-        messages.success(request, "Factura eliminada exitosamente.")
-        return redirect("facturas")
-    return render(
-        request,
-        "Gestion/confirm_delete.html",
-        {
-            "object_name": f"Factura {factura.id}",
-            "cancel_url": "/facturas/",
         },
     )
